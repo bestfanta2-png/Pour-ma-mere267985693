@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RoseGPT</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Söhne', ui-sans-serif, system-ui, -apple-system, sans-serif;
+            background: #212121;
+            color: #ececec;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* ====== SIDEBAR ====== */
+        .sidebar {
+            width: 260px;
+            background: #171717;
+            display: flex;
+            flex-direction: column;
+            padding: 8px;
+            flex-shrink: 0;
+            height: 100vh;
+        }
+
+        .new-chat-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #ececec;
+            font-size: 0.9em;
+            transition: background 0.2s;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 4px;
+        }
+        .new-chat-btn:hover { background: #2a2a2a; }
+
+        .sidebar-section { color: #8e8ea0; font-size: 0.72em; padding: 10px 12px 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+        .history-list { flex: 1; overflow-y: auto; }
+        .history-item {
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85em;
+            color: #c5c5d2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: background 0.2s;
+        }
+        .history-item:hover { background: #2a2a2a; }
+        .history-item.active { background: #2a2a2a; color: #ececec; }
+
+        .sidebar-bottom { padding: 8px 0; border-top: 1px solid #2a2a2a; margin-top: 8px; }
+        .sidebar-user { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
+        .sidebar-user:hover { background: #2a2a2a; }
+        .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #b57bee, #7c5cbf); display: flex; align-items: center; justify-content: center; font-size: 0.85em; flex-shrink: 0; }
+        .user-name { font-size: 0.85em; color: #ececec; }
+
+        .history-list::-webkit-scrollbar { width: 4px; }
+        .history-list::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 4px; }
+
+        /* ====== MAIN ====== */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Top bar */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            border-bottom: 1px solid #2a2a2a;
+        }
+        .model-selector {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: none;
+            border: none;
+            color: #ececec;
+            font-size: 0.95em;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .model-selector:hover { background: #2a2a2a; }
+        .topbar-actions { display: flex; gap: 8px; }
+        .topbar-btn {
+            background: none;
+            border: 1px solid #3a3a3a;
+            color: #c5c5d2;
+            padding: 5px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8em;
+            transition: all 0.2s;
+        }
+        .topbar-btn:hover { background: #2a2a2a; color: #ececec; }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #10a37f; display: inline-block; margin-right: 4px; }
+        .status-dot.err { background: #ef4444; }
+
+        /* Chat zone */
+        #chatZone {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 0;
+        }
+
+        #chatZone::-webkit-scrollbar { width: 6px; }
+        #chatZone::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 4px; }
+
+        /* Welcome */
+        .welcome {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            min-height: 400px;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .welcome-logo {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #b57bee, #7c5cbf);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6em;
+            margin-bottom: 20px;
+        }
+
+        .welcome h1 { font-size: 1.8em; color: #ececec; margin-bottom: 8px; font-weight: 600; }
+        .welcome p { color: #8e8ea0; font-size: 0.95em; margin-bottom: 28px; }
+
+        .welcome-cards {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .welcome-card {
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 12px;
+            padding: 14px;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s;
+            font-size: 0.85em;
+            color: #c5c5d2;
+            line-height: 1.4;
+        }
+        .welcome-card:hover { background: #333; border-color: #555; color: #ececec; }
+        .welcome-card .card-icon { font-size: 1.2em; margin-bottom: 6px; display: block; }
+
+        /* Messages */
+        .message-row {
+            padding: 16px 0;
+            animation: fadeIn 0.25s ease;
+        }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+        .message-inner {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+        }
+
+        .msg-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85em;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .message-row.user .msg-avatar { background: linear-gradient(135deg, #b57bee, #7c5cbf); }
+        .message-row.ai .msg-avatar { background: #10a37f; }
+
+        .msg-content { flex: 1; font-size: 0.95em; line-height: 1.7; color: #ececec; }
+        .msg-name { font-size: 0.8em; font-weight: 600; color: #8e8ea0; margin-bottom: 6px; }
+
+        .message-row.user .msg-content { color: #ececec; }
+
+        .chat-image {
+            max-width: 360px;
+            max-height: 280px;
+            border-radius: 10px;
+            margin-top: 8px;
+            display: block;
+            cursor: pointer;
+            border: 1px solid #3a3a3a;
+            transition: opacity 0.2s;
+        }
+        .chat-image:hover { opacity: 0.9; }
+        .image-filename { font-size: 0.75em; color: #8e8ea0; margin-bottom: 4px; }
+
+        /* Date séparateur */
+        .date-sep {
+            text-align: center;
+            color: #555;
+            font-size: 0.72em;
+            padding: 8px 0;
+            display: flex;
+            align-items: center;
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 8px 24px;
+            gap: 10px;
+        }
+        .date-sep::before, .date-sep::after { content: ''; flex: 1; height: 1px; background: #2a2a2a; }
+
+        /* Typing */
+        .typing-dots { display: flex; gap: 4px; padding: 4px 0; }
+        .typing-dots span { width: 7px; height: 7px; background: #10a37f; border-radius: 50%; animation: dots 1.2s infinite; }
+        .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes dots { 0%,60%,100%{opacity:0.3;transform:scale(0.8)} 30%{opacity:1;transform:scale(1)} }
+
+        /* Lightbox */
+        .lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 1000; align-items: center; justify-content: center; cursor: pointer; }
+        .lightbox.open { display: flex; }
+        .lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 10px; }
+        .lb-close { position: absolute; top: 16px; right: 20px; color: white; font-size: 1.8em; background: rgba(255,255,255,0.15); border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(10px); background: #10a37f; color: white; padding: 9px 18px; border-radius: 20px; font-size: 0.83em; opacity: 0; transition: all 0.3s; z-index: 500; pointer-events: none; }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* ====== INPUT AREA ====== */
+        .input-area {
+            padding: 16px 24px 20px;
+            max-width: 808px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* Preview image */
+        .img-preview {
+            display: none;
+            margin-bottom: 10px;
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 10px;
+            padding: 8px 12px;
+            align-items: center;
+            gap: 10px;
+        }
+        .img-preview.show { display: flex; }
+        .preview-img { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; }
+        .preview-filename { flex: 1; font-size: 0.82em; color: #8e8ea0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .preview-del { background: none; border: none; color: #8e8ea0; cursor: pointer; font-size: 1.1em; padding: 2px 6px; border-radius: 4px; }
+        .preview-del:hover { background: #3a3a3a; color: #ef4444; }
+
+        .input-box {
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 16px;
+            padding: 14px 14px 14px 18px;
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            transition: border-color 0.2s;
+        }
+        .input-box:focus-within { border-color: #555; }
+
+        #userInput {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #ececec;
+            font-size: 0.95em;
+            font-family: inherit;
+            resize: none;
+            max-height: 160px;
+            line-height: 1.5;
+        }
+        #userInput::placeholder { color: #555; }
+
+        .input-actions { display: flex; gap: 6px; align-items: center; }
+        .input-btn {
+            width: 34px; height: 34px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1em;
+            transition: all 0.2s;
+        }
+        .attach-btn { background: #3a3a3a; color: #8e8ea0; }
+        .attach-btn:hover { background: #444; color: #ececec; }
+        #sendBtn { background: #ececec; color: #212121; }
+        #sendBtn:hover { background: #fff; transform: scale(1.05); }
+        #sendBtn:disabled { background: #3a3a3a; color: #555; cursor: not-allowed; transform: none; }
+
+        .input-footer { text-align: center; color: #555; font-size: 0.72em; margin-top: 8px; }
+
+        #fileInput { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <div class="lb-close">✕</div>
+    <img id="lbImg" src="" alt="">
+</div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept="image/*" onchange="onImageSelected(event)">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+    <button class="new-chat-btn" onclick="newChat()">
+        <span>✏️</span> Nouvelle conversation
+    </button>
+
+    <div class="sidebar-section">Aujourd'hui</div>
+    <div class="history-list" id="historyList"></div>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-user">
+            <div class="user-avatar">👩</div>
+            <span class="user-name">Maman</span>
+        </div>
+    </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+    <div class="topbar">
+        <button class="model-selector">
+            RoseGPT ▾
+        </button>
+        <div class="topbar-actions">
+            <span id="statusDot" class="status-dot err"></span>
+            <button class="topbar-btn" onclick="exportTxt()">💾 Sauvegarder</button>
+            <button class="topbar-btn" onclick="clearChat()" style="color:#ef9090">🗑️ Effacer</button>
+        </div>
+    </div>
+
+    <div id="chatZone">
+        <div class="welcome" id="welcome">
+            <div class="welcome-logo">🌸</div>
+            <h1>Bonjour, Maman !</h1>
+            <p>Comment puis-je vous aider aujourd'hui ?</p>
+            <div class="welcome-cards">
+                <div class="welcome-card" onclick="suggest('Quelle est une bonne recette de soupe de légumes ?')">
+                    <span class="card-icon">🍲</span>
+                    Recette de soupe de légumes
+                </div>
+                <div class="welcome-card" onclick="suggest('Raconte-moi une belle histoire courte')">
+                    <span class="card-icon">📖</span>
+                    Raconte-moi une belle histoire
+                </div>
+                <div class="welcome-card" onclick="suggest('Donne-moi des conseils pour bien dormir')">
+                    <span class="card-icon">😴</span>
+                    Conseils pour bien dormir
+                </div>
+                <div class="welcome-card" onclick="triggerFile()">
+                    <span class="card-icon">📷</span>
+                    Analyser une photo
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="input-area">
+        <div class="img-preview" id="imgPreview">
+            <img class="preview-img" id="previewImg" src="" alt="">
+            <span class="preview-filename" id="previewFilename"></span>
+            <button class="preview-del" onclick="removeImg()">✕</button>
+        </div>
+        <div class="input-box">
+            <textarea id="userInput" rows="1" placeholder="Posez votre question..."></textarea>
+            <div class="input-actions">
+                <button class="input-btn attach-btn" onclick="triggerFile()" title="Envoyer une photo">📷</button>
+                <button class="input-btn" id="sendBtn" onclick="send()">▲</button>
+            </div>
+        </div>
+        <div class="input-footer">Entrée pour envoyer • RoseGPT peut faire des erreurs — vérifiez les informations importantes</div>
+    </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+const STORAGE_KEY = 'rosegpt_history';
+const SESSIONS_KEY = 'rosegpt_sessions';
+
+let conversation = [];
+let displayHistory = [];
+let currentSessionId = null;
+let isLoading = false;
+let pendingImg = null;
+
+const chatZone = document.getElementById('chatZone');
+const userInput = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+
+// ===== SESSIONS =====
+function getSessions() {
+    try { return JSON.parse(localStorage.getItem(SESSIONS_KEY) || '[]'); } catch(e) { return []; }
+}
+
+function saveSessions(sessions) {
+    try { localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions)); } catch(e) {}
+}
+
+function saveCurrentSession() {
+    if (!currentSessionId || !displayHistory.length) return;
+    const sessions = getSessions();
+    const idx = sessions.findIndex(s => s.id === currentSessionId);
+    const sessionData = {
+        id: currentSessionId,
+        title: displayHistory.find(h => h.role === 'user')?.text?.substring(0, 40) || 'Conversation',
+        time: new Date().toISOString(),
+        history: displayHistory.map(h => ({ role: h.role, text: h.text, time: h.time, isImage: h.isImage, imageName: h.imageName }))
+    };
+    if (idx >= 0) sessions[idx] = sessionData;
+    else sessions.unshift(sessionData);
+    saveSessions(sessions.slice(0, 30)); // max 30 conversations
+    renderSidebar();
+}
+
+function renderSidebar() {
+    const sessions = getSessions();
+    const list = document.getElementById('historyList');
+    list.innerHTML = '';
+    sessions.forEach(s => {
+        const div = document.createElement('div');
+        div.className = 'history-item' + (s.id === currentSessionId ? ' active' : '');
+        div.textContent = s.title;
+        div.onclick = () => loadSession(s.id);
+        list.appendChild(div);
+    });
+}
+
+function loadSession(id) {
+    const sessions = getSessions();
+    const session = sessions.find(s => s.id === id);
+    if (!session) return;
+    currentSessionId = id;
+    displayHistory = [...session.history];
+    conversation = [];
+    chatZone.innerHTML = '';
+
+    let lastDate = null;
+    session.history.forEach(item => {
+        const dateStr = new Date(item.time).toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long'});
+        if (dateStr !== lastDate) { addDateSep(dateStr); lastDate = dateStr; }
+        renderMessage(item.role, item.text, item.time, null, item.imageName);
+        conversation.push({ role: item.role === 'ai' ? 'model' : 'user', parts: [{ text: item.text }] });
+    });
+    if (conversation.length > 20) conversation = conversation.slice(-20);
+    renderSidebar();
+    chatZone.scrollTop = chatZone.scrollHeight;
+}
+
+function newChat() {
+    currentSessionId = 'session_' + Date.now();
+    displayHistory = [];
+    conversation = [];
+    chatZone.innerHTML = '';
+    chatZone.innerHTML = `
+    <div class="welcome" id="welcome">
+        <div class="welcome-logo">🌸</div>
+        <h1>Bonjour, Maman !</h1>
+        <p>Comment puis-je vous aider aujourd'hui ?</p>
+        <div class="welcome-cards">
+            <div class="welcome-card" onclick="suggest('Quelle est une bonne recette de soupe de légumes ?')"><span class="card-icon">🍲</span>Recette de soupe</div>
+            <div class="welcome-card" onclick="suggest('Raconte-moi une belle histoire courte')"><span class="card-icon">📖</span>Belle histoire</div>
+            <div class="welcome-card" onclick="suggest('Donne-moi des conseils pour bien dormir')"><span class="card-icon">😴</span>Bien dormir</div>
+            <div class="welcome-card" onclick="triggerFile()"><span class="card-icon">📷</span>Analyser une photo</div>
+        </div>
+    </div>`;
+    renderSidebar();
+}
+
+// ===== EXPORT TXT =====
+function exportTxt() {
+    if (!displayHistory.length) { showToast('❌ Pas de conversation !'); return; }
+    let txt = '=== CONVERSATION ROSEGPT ===\n';
+    txt += 'Exportée le ' + new Date().toLocaleString('fr-FR') + '\n\n';
+    displayHistory.forEach(h => {
+        const who = h.role === 'user' ? 'Vous' : 'RoseGPT';
+        const t = new Date(h.time).toLocaleString('fr-FR');
+        txt += `[${t}] ${who}:\n`;
+        if (h.isImage) txt += '📷 ' + (h.imageName || 'Photo') + '\n';
+        txt += h.text + '\n\n';
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain;charset=utf-8'}));
+    a.download = 'rosegpt-' + new Date().toLocaleDateString('fr-FR').replace(/\//g,'-') + '.txt';
+    a.click();
+    showToast('✅ Conversation sauvegardée !');
+}
+
+function clearChat() {
+    if (!confirm('Effacer cette conversation ?')) return;
+    if (currentSessionId) {
+        const sessions = getSessions().filter(s => s.id !== currentSessionId);
+        saveSessions(sessions);
+    }
+    newChat();
+    showToast('🗑️ Conversation effacée');
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ===== UI =====
+function addDateSep(str) {
+    const d = document.createElement('div');
+    d.className = 'date-sep';
+    d.textContent = str;
+    chatZone.appendChild(d);
+}
+
+function renderMessage(role, text, time, imageDataUrl, imageName) {
+    const row = document.createElement('div');
+    row.className = 'message-row ' + role;
+    const inner = document.createElement('div');
+    inner.className = 'message-inner';
+
+    const av = document.createElement('div');
+    av.className = 'msg-avatar';
+    av.textContent = role === 'user' ? '👩' : '🌸';
+
+    const content = document.createElement('div');
+    content.className = 'msg-content';
+
+    const name = document.createElement('div');
+    name.className = 'msg-name';
+    name.textContent = role === 'user' ? 'Vous' : 'RoseGPT';
+    content.appendChild(name);
+
+    if (imageDataUrl) {
+        const fn = document.createElement('div');
+        fn.className = 'image-filename';
+        fn.textContent = '📷 ' + imageName;
+        content.appendChild(fn);
+        const img = document.createElement('img');
+        img.src = imageDataUrl;
+        img.className = 'chat-image';
+        img.onclick = () => openLightbox(imageDataUrl);
+        content.appendChild(img);
+        if (text) {
+            const p = document.createElement('div');
+            p.style.marginTop = '8px';
+            p.textContent = text;
+            content.appendChild(p);
+        }
+    } else {
+        const p = document.createElement('div');
+        p.innerHTML = text.replace(/\n/g, '<br>');
+        content.appendChild(p);
+    }
+
+    inner.appendChild(av);
+    inner.appendChild(content);
+    row.appendChild(inner);
+    chatZone.appendChild(row);
+    chatZone.scrollTop = chatZone.scrollHeight;
+}
+
+function addMessage(role, text, imageDataUrl, imageName) {
+    const w = document.getElementById('welcome');
+    if (w) w.remove();
+    const time = new Date().toISOString();
+    renderMessage(role, text, time, imageDataUrl, imageName);
+    displayHistory.push({ role, text, time, isImage: !!imageDataUrl, imageName: imageName || null });
+    saveCurrentSession();
+}
+
+function showTyping() {
+    const w = document.getElementById('welcome');
+    if (w) w.remove();
+    const row = document.createElement('div');
+    row.className = 'message-row ai';
+    row.id = 'typingRow';
+    row.innerHTML = `<div class="message-inner"><div class="msg-avatar">🌸</div><div class="msg-content"><div class="msg-name">RoseGPT</div><div class="typing-dots"><span></span><span></span><span></span></div></div></div>`;
+    chatZone.appendChild(row);
+    chatZone.scrollTop = chatZone.scrollHeight;
+}
+
+function hideTyping() { const t = document.getElementById('typingRow'); if (t) t.remove(); }
+
+// ===== IMAGE =====
+function triggerFile() { document.getElementById('fileInput').click(); }
+function onImageSelected(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+        const dataUrl = ev.target.result;
+        pendingImg = { base64: dataUrl.split(',')[1], name: file.name, dataUrl, mediaType: file.type || 'image/jpeg' };
+        document.getElementById('previewImg').src = dataUrl;
+        document.getElementById('previewFilename').textContent = file.name;
+        document.getElementById('imgPreview').classList.add('show');
+        userInput.placeholder = 'Posez votre question sur cette photo...';
+        userInput.focus();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+}
+function removeImg() {
+    pendingImg = null;
+    document.getElementById('imgPreview').classList.remove('show');
+    userInput.placeholder = 'Posez votre question...';
+}
+function openLightbox(src) { document.getElementById('lbImg').src = src; document.getElementById('lightbox').classList.add('open'); }
+function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+
+// ===== SEND =====
+function suggest(text) { userInput.value = text; send(); }
+
+userInput.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 160) + 'px';
+});
+userInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+
+async function send() {
+    const text = userInput.value.trim();
+    if (!text && !pendingImg) return;
+    if (isLoading) return;
+
+    if (!currentSessionId) currentSessionId = 'session_' + Date.now();
+
+    isLoading = true;
+    sendBtn.disabled = true;
+    userInput.value = '';
+    userInput.style.height = 'auto';
+    userInput.placeholder = 'Posez votre question...';
+
+    const imgToSend = pendingImg;
+    removeImg();
+
+    // Date séparateur si nouveau jour
+    const now = new Date();
+    const todayStr = now.toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long'});
+    const lastMsg = displayHistory[displayHistory.length - 1];
+    if (!lastMsg || new Date(lastMsg.time).toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long'}) !== todayStr) {
+        addDateSep(todayStr);
+    }
+
+    if (imgToSend) addMessage('user', text || '', imgToSend.dataUrl, imgToSend.name);
+    else addMessage('user', text);
+
+    showTyping();
+
+    try {
+        let answer = '';
+        if (imgToSend) {
+            const question = text || "Qu'est-ce que tu vois sur cette photo ? Décris-la en français, de façon simple et détaillée.";
+            const res = await fetch(API + '/api/image', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ image: imgToSend.base64, media_type: imgToSend.mediaType, question })
+            });
+            const d = await res.json();
+            answer = d.answer || "Désolée, je n'ai pas pu analyser cette image.";
+            conversation.push({ role: 'user', parts: [{ text: question + ' [photo]' }] });
+            conversation.push({ role: 'model', parts: [{ text: answer }] });
+        } else {
+            conversation.push({ role: 'user', parts: [{ text }] });
+            const res = await fetch(API + '/api/gemini', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    system: "Tu es RoseGPT, une assistante IA bienveillante, patiente et chaleureuse. Tu parles uniquement en français, de façon simple et claire. Tu aides avec tout : recettes, conseils, histoires, questions du quotidien. Tu es douce, positive et encourageante.",
+                    messages: conversation
+                })
+            });
+            const d = await res.json();
+            answer = d.answer || "Désolée, je n'ai pas pu répondre.";
+            conversation.push({ role: 'model', parts: [{ text: answer }] });
+        }
+        hideTyping();
+        addMessage('ai', answer);
+        if (conversation.length > 20) conversation = conversation.slice(-20);
+    } catch(err) {
+        hideTyping();
+        addMessage('ai', "❌ Je ne peux pas me connecter. Vérifiez que le programme proxy est bien lancé !");
+    }
+
+    isLoading = false;
+    sendBtn.disabled = false;
+    userInput.focus();
+}
+
+// ===== INIT =====
+currentSessionId = 'session_' + Date.now();
+renderSidebar();
+
+// Vérifier proxy
+fetch(API + '/health')
+    .then(r => r.json())
+    .then(() => {
+        document.getElementById('statusDot').className = 'status-dot';
+    })
+    .catch(() => {
+        document.getElementById('statusDot').className = 'status-dot err';
+    });
+</script>
+</body>
+</html>
